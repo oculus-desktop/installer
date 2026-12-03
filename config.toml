@@ -1,0 +1,26 @@
+# bootc-image-builder blueprint for Oculus Desktop.
+# Reference: https://osbuild.org/docs/bootc/ (verify supported keys for your BIB version)
+
+[[customizations.user]]
+name = "oculus"
+password = "oculus"          # TEST IMAGES ONLY. Remove for release ISOs.
+groups = ["wheel"]
+
+[customizations.kernel]
+append = "quiet splash rw"
+
+[[customizations.filesystem]]
+mountpoint = "/"
+minsize = "20 GiB"
+
+[[customizations.filesystem]]
+mountpoint = "/var"
+minsize = "10 GiB"
+
+# Anaconda ISO settings (used by the `iso` target)
+[customizations.installer.kickstart]
+contents = """
+lang en_US.UTF-8
+keyboard us
+timezone UTC
+"""

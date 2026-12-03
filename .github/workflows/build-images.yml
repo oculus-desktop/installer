@@ -1,0 +1,36 @@
+name: Build images
+
+on:
+  repository_dispatch:
+    types: [os-image-release]
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Image reference
+        default: ghcr.io/oculus-desktop/os-image:latest
+
+env:
+  IMAGE: ${{ github.event.client_payload.image || inputs.image || 'ghcr.io/oculus-desktop/os-image:latest' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        type: [qcow2, anaconda-iso]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ${{ matrix.type }}
+        run: |
+          mkdir -p output
+          sudo podman run --rm --privileged --pull=newer --security-opt label=type:unconfined_t \
+            -v "$PWD/config.toml:/config.toml:ro" -v "$PWD/output:/output" \
+            -v /var/lib/containers/storage:/var/lib/containers/storage \
+            quay.io/centos-bootc/bootc-image-builder:latest \
+            --type ${{ matrix.type }} --rootfs btrfs --config /config.toml "$IMAGE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oculus-${{ matrix.type }}
+          path: output/**
+          if-no-files-found: error
