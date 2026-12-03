@@ -6,7 +6,10 @@ KVM    := $(shell test -w /dev/kvm && echo "-enable-kvm -cpu host")
 
 define bib
 	mkdir -p $(OUT)
-	sudo podman run --rm -it --privileged --pull=newer --security-opt label=type:unconfined_t \
+	# BIB reads the root container storage and never pulls the target image itself,
+	# so refresh it first (set PULL=0 to build from a local image, e.g. localhost/os-image).
+	$(if $(filter 0,$(PULL)),,sudo podman pull $(IMAGE))
+	sudo podman run --rm --privileged --pull=newer --security-opt label=type:unconfined_t \
 	  -v $(CURDIR)/config.toml:/config.toml:ro \
 	  -v $(OUT):/output \
 	  -v /var/lib/containers/storage:/var/lib/containers/storage \
@@ -26,7 +29,7 @@ raw:
 
 run-vm: output/qcow2/disk.qcow2
 	qemu-system-x86_64 -m 4G -smp 4 -machine q35 $(KVM) \
-	  -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE.fd \
+	  -bios /usr/share/edk2/ovmf/OVMF_CODE.fd \
 	  -drive file=output/qcow2/disk.qcow2,format=qcow2 \
 	  -device virtio-vga -nic user,model=virtio
 
