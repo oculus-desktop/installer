@@ -4,8 +4,8 @@ Release images for **Oculus Desktop**: a Live ISO with a Try / Install choice, a
 
 | Artifact | Built with | Contents |
 |---|---|---|
-| `oculus-desktop-27.0-x86_64.iso` | `scripts/build-live-iso.sh` | Live system (os-image + [oculus-installer](https://github.com/oculus-desktop/oculus-installer) + a passwordless `liveuser`), with the os-image itself embedded as an offline container image store |
-| `oculus-desktop-27.0-x86_64.qcow2.xz` | [`bootc-image-builder`](https://github.com/osbuild/bootc-image-builder) | The os-image as a bootable VM disk, **no user account**: the first boot runs [oculus-initial-setup](https://github.com/oculus-desktop/oculus-initial-setup) |
+| `oculus-desktop-<VERSION_ID>-x86_64.iso` | `scripts/build-live-iso.sh` | Live system (os-image + [oculus-installer](https://github.com/oculus-desktop/oculus-installer) + a passwordless `liveuser`), with the os-image itself embedded as an offline container image store |
+| `oculus-desktop-<VERSION_ID>-x86_64.qcow2.xz` | [`bootc-image-builder`](https://github.com/osbuild/bootc-image-builder) | The os-image as a bootable VM disk, **no user account**: the first boot runs [oculus-initial-setup](https://github.com/oculus-desktop/oculus-initial-setup) |
 
 ## How the ISO works
 `live/Containerfile` derives from `ghcr.io/oculus-desktop/os-image`, adds `oculus-installer` and `liveuser`, and builds a dracut initramfs that can boot from the medium (`dmsquash-live`). `scripts/build-live-iso.sh` turns that into a hybrid UEFI ISO: a squashfs of the live system plus the os-image as a read-only containers-storage store (`/oculus-os-image`). The installer deploys it with `bootc install to-filesystem` **without network access**, and the installed system tracks `ghcr.io/oculus-desktop/os-image:latest` for updates. `liveuser`, the autologin and the installer exist only in the live derivative, never in os-image or on the installed system.
@@ -15,7 +15,7 @@ The live session logs `liveuser` in through greetd and starts the installer; *Tr
 ## Build locally
 Needs podman and ~30 GB free disk. QEMU + OVMF to try the result.
 ```bash
-make iso                      # output/iso/oculus-desktop-27.0-x86_64.iso
+make iso                      # output/iso/oculus-desktop-<VERSION_ID>-x86_64.iso
 make qcow2                    # release VM image, no user
 make dev-qcow2                # TEST ONLY: VM image with a known oculus/oculus login (config.dev.toml). Never publish.
 make run-iso                  # boots the ISO with a blank 32 GiB target disk

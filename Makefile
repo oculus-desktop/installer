@@ -2,7 +2,8 @@ IMAGE  ?= ghcr.io/oculus-desktop/os-image:latest
 BIB    ?= quay.io/centos-bootc/bootc-image-builder:latest
 OUT    ?= $(CURDIR)/output
 ROOTFS ?= btrfs
-ISO_NAME   ?= oculus-desktop-27.0-x86_64.iso
+# Derived from VERSION_ID in the image (scripts/image-version.sh) once it has been pulled; override with ISO_NAME=
+ISO_NAME   ?= $(shell scripts/image-version.sh $(IMAGE)).iso
 KVM    := $(shell test -w /dev/kvm && echo "-enable-kvm -cpu host")
 OVMF   ?= /usr/share/edk2/ovmf/OVMF_CODE.fd
 
@@ -22,7 +23,7 @@ endef
 
 # Live installer ISO (Try / Install, offline os-image embedded)
 iso:
-	IMAGE=$(IMAGE) OUT=$(OUT)/iso ISO_NAME=$(ISO_NAME) scripts/build-live-iso.sh $(OUT)/iso
+	IMAGE=$(IMAGE) OUT=$(OUT)/iso $(if $(filter command line environment,$(origin ISO_NAME)),ISO_NAME=$(ISO_NAME)) scripts/build-live-iso.sh $(OUT)/iso
 
 # Release VM disk image: no user, first boot runs initial setup
 qcow2:

@@ -18,7 +18,6 @@ concurrency:
 env:
   # Prefer the immutable digest from the dispatch so ISO and QCOW2 are built from the exact same image
   IMAGE: ${{ github.event.client_payload.image && github.event.client_payload.image_digest && format('{0}@{1}', github.event.client_payload.image, github.event.client_payload.image_digest) || github.event.client_payload.image || inputs.image || 'ghcr.io/oculus-desktop/os-image:latest' }}
-  BASENAME: oculus-desktop-27.0-x86_64
 
 jobs:
   build:
@@ -36,7 +35,10 @@ jobs:
           df -h /
 
       - name: Pull image
-        run: sudo podman pull "$IMAGE"
+        run: |
+          sudo podman pull "$IMAGE"
+          # Release name comes from VERSION_ID in the image's os-release (oculus-release package)
+          echo "BASENAME=$(sudo scripts/image-version.sh "$IMAGE")" >> "$GITHUB_ENV"
 
       - name: Build Live ISO (offline os-image embedded)
         run: |
