@@ -12,7 +12,7 @@ ARG IMGREF=ghcr.io/oculus-desktop/os-image:latest
 
 RUN --mount=type=bind,from=pantheon-repo,source=/repo,target=/localrepo \
     printf '[oculus-pantheon]\nname=Oculus Pantheon (build-time)\nbaseurl=file:///localrepo\nenabled=1\ngpgcheck=0\n' > /etc/yum.repos.d/oculus-pantheon.repo \
-    && dnf -y --setopt=install_weak_deps=False --setopt=tsflags=nodocs install \
+    && dnf -y --setopt=install_weak_deps=False --setopt=tsflags=nodocs install --allowerasing \
         kernel-core kernel-modules kernel-modules-extra linux-firmware dracut-live \
         systemd systemd-udev dbus-broker polkit sudo shadow-utils passwd curl \
         NetworkManager NetworkManager-wifi NetworkManager-tui nm-connection-editor \
@@ -28,7 +28,9 @@ RUN useradd --create-home --groups wheel --shell /bin/bash --comment "Live User"
     && chmod 0440 /etc/sudoers.d/liveuser \
     && chmod 0755 /usr/libexec/oculus-live-session \
     && mkdir -p /usr/lib/oculus-installer && echo "$IMGREF" > /usr/lib/oculus-installer/imgref \
-    && systemctl enable NetworkManager.service com.oculusdesktop.InstallerDaemon.service greetd.service \
+    # gnome-session requires gdm, which owns display-manager.service; point it at greetd instead
+    && ln -sf /usr/lib/systemd/system/greetd.service /etc/systemd/system/display-manager.service \
+    && systemctl enable NetworkManager.service com.oculusdesktop.InstallerDaemon.service \
     && systemctl set-default graphical.target
 
 # Initramfs that can boot from the ISO (dmsquash-live)
