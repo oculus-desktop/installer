@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Prefer the immutable digest from the dispatch so ISO and QCOW2 are built from the exact same image
-  IMAGE: ${{ github.event.client_payload.image && github.event.client_payload.image_digest && format('{0}@{1}', github.event.client_payload.image, github.event.client_payload.image_digest) || github.event.client_payload.image || inputs.image || 'ghcr.io/oculus-desktop/os-image:latest' }}
+  # client_payload.image is already pinned by digest (os-image sends name@sha256:...), so the ISO and QCOW2 use the exact same image
+  IMAGE: ${{ github.event.client_payload.image || inputs.image || 'ghcr.io/oculus-desktop/os-image:latest' }}
 
 jobs:
   build:
