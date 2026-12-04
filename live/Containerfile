@@ -29,6 +29,7 @@ RUN useradd --create-home --groups wheel --shell /bin/bash --comment "Live User"
     && chmod 0755 /usr/libexec/oculus-live-session \
     && mkdir -p /usr/lib/oculus-installer && echo "$IMGREF" > /usr/lib/oculus-installer/imgref \
     # gnome-session requires gdm, which owns display-manager.service; point it at greetd instead
+    && glib-compile-schemas /usr/share/glib-2.0/schemas \
     && ln -sf /usr/lib/systemd/system/greetd.service /etc/systemd/system/display-manager.service \
     && systemctl enable NetworkManager.service com.oculusdesktop.InstallerDaemon.service \
     && systemctl set-default graphical.target

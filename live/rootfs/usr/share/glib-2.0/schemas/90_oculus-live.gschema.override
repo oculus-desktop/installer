@@ -1,0 +1,16 @@
+# Oculus Desktop network installer: the live session only runs the installer, so theme it globally.
+# (The installer package keys these settings to the "Installer" desktop name, which the session does not set.)
+[org.gnome.desktop.interface]
+gtk-theme='io.elementary.stylesheet.blueberry'
+icon-theme='elementary'
+cursor-theme='elementary'
+font-name='Inter 9'
+document-font-name='Inter 10'
+monospace-font-name='Adwaita Mono 10'
+color-scheme='default'
+
+[org.gnome.desktop.background]
+picture-uri='file:///usr/share/backgrounds/oculus/default.png'
+picture-uri-dark='file:///usr/share/backgrounds/oculus/default.png'
+picture-options='zoom'
+primary-color='#000000'
