@@ -1,0 +1,12 @@
+# Oculus Desktop Live ISO: autologin liveuser into the installer (Try / Install). Autologin exists only here.
+[terminal]
+vt = 1
+
+[initial_session]
+command = "/usr/libexec/oculus-live-session"
+user = "liveuser"
+
+# Never used on the live medium (logging out ends the session)
+[default_session]
+command = "systemd-cat -t oculus-greeter env GALA_SESSION_TYPE=greeter XDG_CURRENT_DESKTOP=Pantheon gala --wayland"
+user = "greetd"

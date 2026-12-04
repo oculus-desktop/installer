@@ -1,0 +1,37 @@
+#!/bin/sh
+# Oculus Desktop Live ISO session (greetd initial_session for liveuser).
+# Starts the installer session (Try / Install). "Try" sets the demo-mode flag through the installer
+# daemon and logs the installer session out; this script then starts the Pantheon desktop. Choosing
+# "Install Oculus Desktop" in that desktop ends it again and returns here to the installer.
+FLAG=/run/oculus-live/demo-mode
+export XDG_SESSION_TYPE=wayland
+
+# greetd starts this as soon as logind is up; the virtual GPU/seat can still be settling, in which case
+# the compositor dies at once ("Failed to find any matching session"). Wait for a DRM card and retry
+# a few times if the session ends almost immediately without the user having chosen anything.
+wait_for_gpu() {
+    udevadm settle --timeout=15 2>/dev/null
+    i=0
+    while [ $i -lt 30 ] && ! ls /dev/dri/card* >/dev/null 2>&1; do sleep 1; i=$((i+1)); done
+}
+
+run_installer() {
+    n=0
+    while [ $n -lt 6 ]; do
+        wait_for_gpu
+        start=$(date +%s)
+        gnome-session --session=installer
+        [ -e "$FLAG" ] && return 0
+        # ran for a while = the user closed it on purpose
+        [ $(( $(date +%s) - start )) -ge 20 ] && return 0
+        n=$((n+1)); sleep 2
+    done
+}
+run_desktop() { XDG_CURRENT_DESKTOP=Pantheon gnome-session --session=pantheon-wayland; }
+
+run_installer
+while [ -e "$FLAG" ]; do
+    sudo -n rm -f "$FLAG"
+    run_desktop
+    run_installer
+done

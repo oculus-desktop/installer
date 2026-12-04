@@ -1,36 +1,119 @@
-name: Build images
+name: Build installer images
 
+# Triggered by os-image after it has built, signed and pushed a new image (event `os-image-release`,
+# client_payload: image_tag, image_digest, image), or by hand.
 on:
   repository_dispatch:
     types: [os-image-release]
   workflow_dispatch:
     inputs:
       image:
-        description: Image reference
+        description: Image reference (tag or digest)
         default: ghcr.io/oculus-desktop/os-image:latest
 
+concurrency:
+  group: build-installer-images
+  cancel-in-progress: false
+
 env:
-  IMAGE: ${{ github.event.client_payload.image || inputs.image || 'ghcr.io/oculus-desktop/os-image:latest' }}
+  # Prefer the immutable digest from the dispatch so ISO and QCOW2 are built from the exact same image
+  IMAGE: ${{ github.event.client_payload.image && github.event.client_payload.image_digest && format('{0}@{1}', github.event.client_payload.image, github.event.client_payload.image_digest) || github.event.client_payload.image || inputs.image || 'ghcr.io/oculus-desktop/os-image:latest' }}
+  BASENAME: oculus-desktop-45-x86_64
 
 jobs:
   build:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        type: [qcow2, anaconda-iso]
+    permissions:
+      contents: write
+      id-token: write
+      packages: read
     steps:
       - uses: actions/checkout@v4
-      - name: Build ${{ matrix.type }}
+
+      - name: Free disk space
         run: |
-          mkdir -p output
-          sudo podman run --rm --privileged --pull=newer --security-opt label=type:unconfined_t \
-            -v "$PWD/config.toml:/config.toml:ro" -v "$PWD/output:/output" \
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Pull image
+        run: sudo podman pull "$IMAGE"
+
+      - name: Build Live ISO (offline os-image embedded)
+        run: |
+          # Root podman so the pulled image is used as-is
+          sudo PODMAN=podman PULL=0 IMAGE="$IMAGE" scripts/build-live-iso.sh "$PWD/output/iso"
+
+      - name: Build release QCOW2 (no user; first boot runs initial setup)
+        run: |
+          mkdir -p output/qcow2
+          sudo podman run --rm --privileged --security-opt label=type:unconfined_t \
+            -v "$PWD/config.toml:/config.toml:ro" -v "$PWD/output/qcow2:/output" \
             -v /var/lib/containers/storage:/var/lib/containers/storage \
             quay.io/centos-bootc/bootc-image-builder:latest \
-            --type ${{ matrix.type }} --rootfs btrfs --config /config.toml "$IMAGE"
-      - uses: actions/upload-artifact@v4
+            --type qcow2 --rootfs btrfs --config /config.toml "$IMAGE"
+
+      - name: Guard against test credentials in release config
+        run: |
+          if grep -qE '^\[\[customizations\.(user|sshkey)\]\]' config.toml; then
+            echo "config.toml must not define users or keys for releases"; exit 1
+          fi
+
+      - name: Make release assets
+        run: |
+          sudo chown -R "$USER" output
+          scripts/make-release-assets.sh "$PWD/release" "output/iso/$BASENAME.iso" output/qcow2/qcow2/disk.qcow2
+          echo "ASSETS<<EOF" >> "$GITHUB_ENV"; ls release | grep -v '^SHA256SUMS' >> "$GITHUB_ENV"; echo EOF >> "$GITHUB_ENV"
+
+      - uses: sigstore/cosign-installer@v3
+
+      - name: Sign assets (keyless)
+        working-directory: release
+        run: |
+          for f in $(ls | grep -v -e '\.sig$' -e '\.pem$'); do
+            cosign sign-blob --yes --output-signature "$f.sig" --output-certificate "$f.pem" "$f"
+          done
+
+      - name: Create release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_TAG: ${{ github.event.client_payload.image_tag || 'manual' }}
+        run: |
+          tag="$(date -u +%Y.%m.%d)-$(echo "${GITHUB_RUN_ID}" | tail -c 5)"
+          digest="${{ github.event.client_payload.image_digest }}"
+          gh release create "$tag" release/* \
+            --title "Oculus Desktop $tag" \
+            --notes "Built from \`$IMAGE\` (tag \`$IMAGE_TAG\`, digest \`${digest:-unknown}\`).
+
+          Verify: \`sha256sum -c SHA256SUMS\` and \`cosign verify-blob --certificate F.pem --signature F.sig --certificate-identity-regexp 'https://github.com/oculus-desktop/installer/' --certificate-oidc-issuer https://token.actions.githubusercontent.com F\`.
+          Files ending in \`.partNN\` are pieces of one file: \`cat F.part* > F\`."
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Build dispatch payload
+        id: payload
+        run: |
+          tag='${{ steps.release.outputs.tag }}'
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag"
+          jq -n --arg tag "$tag" --arg base "$base" --arg image "$IMAGE" \
+            --arg digest '${{ github.event.client_payload.image_digest }}' \
+            --arg name "$BASENAME" --rawfile sums release/SHA256SUMS '
+            ($sums | split("\n") | map(select(length>0) | split("  ") | {key: .[1], value: .[0]}) | from_entries) as $s
+            | {version: $tag, image: $image, image_digest: $digest, base_url: $base,
+               files: ($s | to_entries | map({name: .key, url: ($base + "/" + .key), sha256: .value}))}' > payload.json
+          cat payload.json
+
+      - name: Create dispatch token
+        id: app
+        uses: actions/create-github-app-token@v1
         with:
-          name: oculus-${{ matrix.type }}
-          path: output/**
-          if-no-files-found: error
+          app-id: ${{ secrets.OCULUS_APP_ID }}
+          private-key: ${{ secrets.OCULUS_APP_PRIVATE_KEY }}
+          owner: oculus-desktop
+          repositories: website
+
+      - name: Notify website
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          jq '{event_type: "installer-release", client_payload: .}' payload.json \
+            | gh api repos/oculus-desktop/website/dispatches --input -

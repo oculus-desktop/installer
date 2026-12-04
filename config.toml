@@ -1,10 +1,7 @@
-# bootc-image-builder blueprint for Oculus Desktop.
-# Reference: https://osbuild.org/docs/bootc/ (verify supported keys for your BIB version)
-
-[[customizations.user]]
-name = "oculus"
-password = "oculus"          # TEST IMAGES ONLY. Remove for release ISOs.
-groups = ["wheel"]
+# bootc-image-builder blueprint for RELEASE disk images (qcow2/raw).
+# Deliberately has NO user and no password: the first boot runs oculus-initial-setup, which creates the
+# first account. For a throw-away test VM with a login, use config.dev.toml (make dev-qcow2).
+# Reference: https://osbuild.org/docs/bootc/
 
 [customizations.kernel]
 append = "quiet splash rw"
@@ -12,15 +9,3 @@ append = "quiet splash rw"
 [[customizations.filesystem]]
 mountpoint = "/"
 minsize = "20 GiB"
-
-[[customizations.filesystem]]
-mountpoint = "/var"
-minsize = "10 GiB"
-
-# Anaconda ISO settings (used by the `iso` target)
-[customizations.installer.kickstart]
-contents = """
-lang en_US.UTF-8
-keyboard us
-timezone UTC
-"""

@@ -1,0 +1,12 @@
+# DEV/TEST ONLY: adds a well-known oculus/oculus login. Never used by CI or releases; only `make dev-qcow2`.
+[[customizations.user]]
+name = "oculus"
+password = "oculus"
+groups = ["wheel"]
+
+[customizations.kernel]
+append = "quiet splash rw"
+
+[[customizations.filesystem]]
+mountpoint = "/"
+minsize = "20 GiB"

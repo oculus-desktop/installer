@@ -1,0 +1,2 @@
+# Live ISO only
+liveuser ALL=(ALL) NOPASSWD: ALL
