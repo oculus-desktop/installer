@@ -2,7 +2,7 @@ IMAGE  ?= ghcr.io/oculus-desktop/os-image:latest
 BIB    ?= quay.io/centos-bootc/bootc-image-builder:latest
 OUT    ?= $(CURDIR)/output
 ROOTFS ?= btrfs
-ISO_NAME   ?= oculus-desktop-45-x86_64.iso
+ISO_NAME   ?= oculus-desktop-27.0-x86_64.iso
 KVM    := $(shell test -w /dev/kvm && echo "-enable-kvm -cpu host")
 OVMF   ?= /usr/share/edk2/ovmf/OVMF_CODE.fd
 

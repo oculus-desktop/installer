@@ -3,7 +3,7 @@
 #
 #   IMAGE=ghcr.io/oculus-desktop/os-image:latest scripts/build-live-iso.sh [outdir]
 #
-# Needs podman (root or rootless) and ~30 GB of free disk. Output: <outdir>/oculus-desktop-45-x86_64.iso
+# Needs podman (root or rootless) and ~30 GB of free disk. Output: <outdir>/oculus-desktop-27.0-x86_64.iso
 #
 # The ISO holds (1) the live system, a squashfs of live/Containerfile (os-image + installer + liveuser),
 # and (2) the os-image itself as a read-only containers-storage image store in /oculus-os-image. The
@@ -13,7 +13,7 @@ set -euo pipefail
 IMAGE=${IMAGE:-ghcr.io/oculus-desktop/os-image:latest}
 PANTHEON_REPO_IMAGE=${PANTHEON_REPO_IMAGE:-ghcr.io/oculus-desktop/pantheon-repo:latest}
 OUT=${1:-$PWD/output/iso}
-ISO_NAME=${ISO_NAME:-oculus-desktop-45-x86_64.iso}
+ISO_NAME=${ISO_NAME:-oculus-desktop-27.0-x86_64.iso}
 # Name the embedded image is stored under: the installer deploys exactly this reference (and the installed system tracks it)
 TARGET_IMGREF=${TARGET_IMGREF:-ghcr.io/oculus-desktop/os-image:latest}
 HERE=$(cd "$(dirname "$0")/.." && pwd)

@@ -18,7 +18,7 @@ concurrency:
 env:
   # Prefer the immutable digest from the dispatch so ISO and QCOW2 are built from the exact same image
   IMAGE: ${{ github.event.client_payload.image && github.event.client_payload.image_digest && format('{0}@{1}', github.event.client_payload.image, github.event.client_payload.image_digest) || github.event.client_payload.image || inputs.image || 'ghcr.io/oculus-desktop/os-image:latest' }}
-  BASENAME: oculus-desktop-45-x86_64
+  BASENAME: oculus-desktop-27.0-x86_64
 
 jobs:
   build:
