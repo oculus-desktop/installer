@@ -1,3 +1,0 @@
-# Live ISO only: greetd gives its initial_session the logind type "tty", which mutter refuses for a
-# compositor. pam_env runs before pam_systemd, so this makes the session type "wayland".
-XDG_SESSION_TYPE=wayland

@@ -9,7 +9,7 @@ FROM ${BASE}
 
 RUN --mount=type=bind,from=pantheon-repo,source=/repo,target=/localrepo \
     printf '[oculus-pantheon]\nname=Oculus Pantheon (build-time)\nbaseurl=file:///localrepo\nenabled=1\ngpgcheck=0\n' > /etc/yum.repos.d/oculus-pantheon.repo \
-    && dnf -y install oculus-installer dracut-live \
+    && dnf -y install oculus-installer attr dracut-live \
     ; rc=$?; rm -f /etc/yum.repos.d/oculus-pantheon.repo; dnf clean all; exit $rc
 
 COPY live/rootfs/ /
