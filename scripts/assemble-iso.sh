@@ -1,11 +1,11 @@
 #!/bin/bash
-# Runs inside a privileged Fedora 45 container (see build-live-iso.sh). /work holds live.tar and
-# os-image.tar (OCI archives) and scratch space; the finished ISO goes to /out.
+# Runs inside a privileged Fedora 45 container (see build-live-iso.sh). /work holds live.tar (an OCI
+# archive) and scratch space; the finished ISO goes to /out.
 set -euo pipefail
 dnf -y -q install skopeo umoci squashfs-tools xorriso mtools dosfstools shim-x64 grub2-efi-x64 grub2-tools-minimal >/dev/null
 
 ISO=/work/iso
-mkdir -p "$ISO"/{LiveOS,images/pxeboot,EFI/BOOT,oculus-os-image} /work/run /work/tmp
+mkdir -p "$ISO"/{LiveOS,images/pxeboot,EFI/BOOT} /work/run /work/tmp
 export TMPDIR=/work/tmp
 
 echo "== live rootfs"
@@ -18,10 +18,6 @@ cp "$ROOTFS/usr/lib/modules/$KVER/initramfs-live.img" "$ISO/images/pxeboot/initr
 mksquashfs "$ROOTFS" "$ISO/LiveOS/squashfs.img" -comp zstd -Xcompression-level 19 -b 1M -noappend -no-xattrs \
     -e "$ROOTFS/var/cache" -e "$ROOTFS/var/log"
 rm -rf /work/bundle /work/live-oci
-
-echo "== offline os-image store"
-# Read-only additional image store: the installer points podman/bootc at it (no loading into RAM)
-skopeo copy "oci-archive:/work/os-image.tar" "containers-storage:[overlay@$ISO/oculus-os-image+/work/run]${TARGET_IMGREF}"; rm -f /work/os-image.tar
 
 echo "== UEFI boot files"
 cat > /work/grub.cfg <<'GRUB'

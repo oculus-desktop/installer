@@ -40,9 +40,9 @@ jobs:
           # Release name comes from VERSION_ID in the image's os-release (oculus-release package)
           echo "BASENAME=$(sudo scripts/image-version.sh "$IMAGE")" >> "$GITHUB_ENV"
 
-      - name: Build Live ISO (offline os-image embedded)
+      - name: Build network-install ISO
         run: |
-          # Root podman so the pulled image is used as-is
+          # Root podman; the image is only read for VERSION_ID
           sudo PODMAN=podman PULL=0 IMAGE="$IMAGE" scripts/build-live-iso.sh "$PWD/output/iso"
 
       - name: Build release QCOW2 (no user; first boot runs initial setup)

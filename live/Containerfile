@@ -1,15 +1,24 @@
 # syntax=docker/dockerfile:1
-# Oculus Desktop Live ISO system: the published os-image plus the installer and a passwordless live user.
-# liveuser, autologin and the installer exist ONLY in this derivative, never in os-image.
-ARG BASE=ghcr.io/oculus-desktop/os-image:latest
+# Oculus Desktop network installer: a small live system that only runs the installer. The operating system
+# itself is downloaded from the registry during installation, so it is not part of this image.
+# liveuser, autologin and the installer exist ONLY here, never in os-image.
+ARG FEDORA_VERSION=45
 ARG PANTHEON_REPO_IMAGE=ghcr.io/oculus-desktop/pantheon-repo:latest
 FROM ${PANTHEON_REPO_IMAGE} AS pantheon-repo
 
-FROM ${BASE}
+FROM quay.io/fedora/fedora:${FEDORA_VERSION}
+# The release stream this installer installs, i.e. os-image:<VERSION_ID>; installed systems keep tracking it
+ARG IMGREF=ghcr.io/oculus-desktop/os-image:latest
 
 RUN --mount=type=bind,from=pantheon-repo,source=/repo,target=/localrepo \
     printf '[oculus-pantheon]\nname=Oculus Pantheon (build-time)\nbaseurl=file:///localrepo\nenabled=1\ngpgcheck=0\n' > /etc/yum.repos.d/oculus-pantheon.repo \
-    && dnf -y install oculus-installer attr dracut-live \
+    && dnf -y --setopt=install_weak_deps=False --setopt=tsflags=nodocs install \
+        kernel-core kernel-modules kernel-modules-extra linux-firmware dracut-live \
+        systemd systemd-udev dbus-broker polkit sudo shadow-utils passwd curl \
+        NetworkManager NetworkManager-wifi NetworkManager-tui nm-connection-editor \
+        greetd mesa-dri-drivers mesa-libEGL mesa-libgbm google-noto-sans-fonts glibc-langpack-en \
+        gnome-settings-daemon \
+        oculus-release oculus-installer oculus-stylesheet oculus-icons attr \
     ; rc=$?; rm -f /etc/yum.repos.d/oculus-pantheon.repo; dnf clean all; exit $rc
 
 COPY live/rootfs/ /
@@ -18,14 +27,11 @@ RUN useradd --create-home --groups wheel --shell /bin/bash --comment "Live User"
     && passwd --delete liveuser \
     && chmod 0440 /etc/sudoers.d/liveuser \
     && chmod 0755 /usr/libexec/oculus-live-session \
-    # first-boot setup must never run on the live system
-    && mkdir -p /var/lib/oculus && : > /var/lib/oculus/initial-setup.done \
-    # bootc update machinery is meaningless (and noisy) on the live medium
-    && systemctl mask bootc-fetch-apply-updates.timer oculus-bootc-status.timer \
-    && systemctl --global mask oculus-update-notifier.timer \
-    && systemctl enable oculus-install-source.service com.oculusdesktop.InstallerDaemon.service
+    && mkdir -p /usr/lib/oculus-installer && echo "$IMGREF" > /usr/lib/oculus-installer/imgref \
+    && systemctl enable NetworkManager.service com.oculusdesktop.InstallerDaemon.service greetd.service \
+    && systemctl set-default graphical.target
 
-# Initramfs that can boot from the ISO (dmsquash-live); the ostree/bootc modules only matter on installed systems
+# Initramfs that can boot from the ISO (dmsquash-live)
 RUN kver="$(cd /usr/lib/modules && echo *)" \
-    && dracut --force --no-hostonly --add "dmsquash-live" --omit "ostree bootc" --kver "$kver" "/usr/lib/modules/$kver/initramfs-live.img" \
+    && dracut --force --no-hostonly --add "dmsquash-live" --kver "$kver" "/usr/lib/modules/$kver/initramfs-live.img" \
     && lsinitrd "/usr/lib/modules/$kver/initramfs-live.img" | grep -q dmsquash-live

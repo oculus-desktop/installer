@@ -21,7 +21,7 @@ endef
 
 .PHONY: iso qcow2 dev-qcow2 raw sums run-vm run-iso
 
-# Live installer ISO (Try / Install, offline os-image embedded)
+# Network installer ISO (downloads the OS while installing)
 iso:
 	IMAGE=$(IMAGE) OUT=$(OUT)/iso $(if $(filter command line environment,$(origin ISO_NAME)),ISO_NAME=$(ISO_NAME)) scripts/build-live-iso.sh $(OUT)/iso
 
