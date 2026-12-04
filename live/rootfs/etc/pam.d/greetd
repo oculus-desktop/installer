@@ -1,0 +1,17 @@
+#%PAM-1.0
+# Oculus Desktop network installer: PAM stack for the liveuser autologin through greetd.
+auth       substack    system-auth
+auth       include     postlogin
+
+account    required    pam_nologin.so
+account    include     system-auth
+
+password   include     system-auth
+
+session    required    pam_loginuid.so
+session    optional    pam_keyinit.so force revoke
+# greetd gives user sessions logind type "tty" unless the PAM environment says otherwise, and mutter then refuses
+# to run a compositor in them. Must run before pam_systemd (system-auth).
+session    required    pam_env.so conffile=/etc/greetd/pam_env.conf readenv=0
+session    include     system-auth
+session    include     postlogin
