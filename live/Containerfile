@@ -16,9 +16,9 @@ RUN --mount=type=bind,from=pantheon-repo,source=/repo,target=/localrepo \
         kernel-core kernel-modules kernel-modules-extra linux-firmware dracut-live \
         systemd systemd-udev systemd-pam dbus-broker polkit sudo shadow-utils passwd curl \
         NetworkManager NetworkManager-wifi NetworkManager-tui nm-connection-editor \
-        greetd mesa-dri-drivers mesa-libEGL mesa-libgbm google-noto-sans-fonts glibc-langpack-en \
+        greetd mesa-dri-drivers mesa-libEGL mesa-libgbm google-noto-sans-fonts rsms-inter-fonts glibc-langpack-en \
         gnome-settings-daemon \
-        oculus-release oculus-installer oculus-stylesheet oculus-icons attr \
+        oculus-release oculus-backgrounds oculus-installer oculus-stylesheet oculus-icons attr \
     ; rc=$?; rm -f /etc/yum.repos.d/oculus-pantheon.repo; dnf clean all; exit $rc
 
 COPY live/rootfs/ /
