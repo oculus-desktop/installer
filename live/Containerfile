@@ -4,7 +4,11 @@
 # liveuser, autologin and the installer exist ONLY here, never in os-image.
 ARG FEDORA_VERSION=45
 ARG PANTHEON_REPO_IMAGE=ghcr.io/oculus-desktop/pantheon-repo:latest
+# The OS image the installer will install. The live system boots the very same kernel (and modules), so the
+# kernel the NVIDIA compatibility gate approved for the image is the one the installer runs.
+ARG OS_IMAGE=ghcr.io/oculus-desktop/os-image:latest
 FROM ${PANTHEON_REPO_IMAGE} AS pantheon-repo
+FROM ${OS_IMAGE} AS os-image
 
 FROM quay.io/fedora/fedora:${FEDORA_VERSION}
 # The release stream this installer installs, i.e. os-image:<VERSION_ID>; installed systems keep tracking it
@@ -13,13 +17,24 @@ ARG IMGREF=ghcr.io/oculus-desktop/os-image:latest
 RUN --mount=type=bind,from=pantheon-repo,source=/repo,target=/localrepo \
     printf '[oculus-pantheon]\nname=Oculus Pantheon (build-time)\nbaseurl=file:///localrepo\nenabled=1\ngpgcheck=0\n' > /etc/yum.repos.d/oculus-pantheon.repo \
     && dnf -y --setopt=install_weak_deps=False --setopt=tsflags=nodocs install --allowerasing \
-        kernel-core kernel-modules kernel-modules-extra linux-firmware dracut-live \
+        linux-firmware dracut-live \
+        iwlwifi-mvm-firmware iwlwifi-mld-firmware iwlwifi-dvm-firmware iwlbluetooth-firmware \
+        realtek-firmware mt7xxx-firmware atheros-firmware brcmfmac-firmware \
         systemd systemd-udev systemd-pam dbus-broker polkit sudo shadow-utils passwd curl \
         NetworkManager NetworkManager-wifi NetworkManager-tui nm-connection-editor \
         greetd mesa-dri-drivers mesa-libEGL mesa-libgbm google-noto-sans-fonts rsms-inter-fonts glibc-langpack-en \
         gnome-settings-daemon \
-        oculus-release oculus-backgrounds oculus-installer oculus-stylesheet oculus-icons attr \
+        oculus-release oculus-backgrounds oculus-installer oculus-stylesheet oculus-icons attr policycoreutils \
     ; rc=$?; rm -f /etc/yum.repos.d/oculus-pantheon.repo; dnf clean all; exit $rc
+
+# Kernel, initramfs inputs and modules come from the OS image (single kernel, see os-image/nvidia/pin-kernel.sh)
+COPY --from=os-image /usr/lib/modules /usr/lib/modules
+RUN test "$(ls /usr/lib/modules | wc -l)" = 1 && test -e /usr/lib/modules/*/vmlinuz
+
+# linux-firmware is a metapackage and the vendor firmware is only a weak dependency (disabled above), so a missing
+# package means "no Wi-Fi device" at runtime. Fail the build instead. Includes the Intel AX211 (so-a0-gf-a0).
+RUN ls /usr/lib/firmware/iwlwifi-so-a0-gf-a0-*.ucode* /usr/lib/firmware/iwlwifi-so-a0-gf-a0.pnvm* \
+        /usr/lib/firmware/rtw89/rtw8852b_fw* /usr/lib/firmware/mediatek/WIFI_RAM_CODE_MT7922_1.bin* >/dev/null
 
 COPY live/rootfs/ /
 

@@ -27,7 +27,7 @@ IMGREF=${IMGREF:-ghcr.io/oculus-desktop/os-image:$VERSION}
 
 echo ">> Building the installer live system (installs $IMGREF)"
 $PODMAN build -f "$HERE/live/Containerfile" --build-arg "IMGREF=$IMGREF" \
-    --build-arg "PANTHEON_REPO_IMAGE=$PANTHEON_REPO_IMAGE" -t "$LIVE_TAG" "$HERE"
+    --build-arg "PANTHEON_REPO_IMAGE=$PANTHEON_REPO_IMAGE" --build-arg "OS_IMAGE=$IMAGE" -t "$LIVE_TAG" "$HERE"
 
 WORK=${WORK:-$(mktemp -d "$OUT/work.XXXXXX")}; mkdir -p "$WORK"
 trap '[ "${KEEP_WORK:-0}" = 1 ] || $PODMAN unshare rm -rf "$WORK" 2>/dev/null || rm -rf "$WORK"' EXIT
