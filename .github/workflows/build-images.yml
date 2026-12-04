@@ -47,7 +47,7 @@ jobs:
 
       - name: Build release QCOW2 (no user; first boot runs initial setup)
         run: |
-          mkdir -p output/qcow2
+          sudo mkdir -p output/qcow2
           sudo podman run --rm --privileged --security-opt label=type:unconfined_t \
             -v "$PWD/config.toml:/config.toml:ro" -v "$PWD/output/qcow2:/output" \
             -v /var/lib/containers/storage:/var/lib/containers/storage \
