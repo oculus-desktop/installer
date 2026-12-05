@@ -24,12 +24,18 @@ RUN --mount=type=bind,from=pantheon-repo,source=/repo,target=/localrepo \
         NetworkManager NetworkManager-wifi NetworkManager-tui nm-connection-editor \
         greetd mesa-dri-drivers mesa-libEGL mesa-libgbm google-noto-sans-fonts rsms-inter-fonts glibc-langpack-en \
         gnome-settings-daemon \
+        ntfs-3g \
         oculus-release oculus-backgrounds oculus-installer oculus-stylesheet oculus-icons attr \
     ; rc=$?; rm -f /etc/yum.repos.d/oculus-pantheon.repo; dnf clean all; exit $rc
 
 # Kernel, initramfs inputs and modules come from the OS image (single kernel, see os-image/nvidia/pin-kernel.sh)
 COPY --from=os-image /usr/lib/modules /usr/lib/modules
 RUN test "$(ls /usr/lib/modules | wc -l)" = 1 && test -e /usr/lib/modules/*/vmlinuz
+
+# The installer labels existing Windows partitions by mounting NTFS read-only (oculus-installer daemon/BootcBackend.vala
+# detect_os): in-kernel ntfs3 first, then the ntfs-3g installed above. Report which one this kernel offers.
+RUN if ls /usr/lib/modules/*/kernel/fs/ntfs3/ntfs3.ko* >/dev/null 2>&1; then echo "live: ntfs3 module present"; \
+    else echo "live: WARNING: no ntfs3 module in the os-image kernel; NTFS probing will use ntfs-3g (FUSE)"; fi
 
 # linux-firmware is a metapackage and the vendor firmware is only a weak dependency (disabled above), so a missing
 # package means "no Wi-Fi device" at runtime. Fail the build instead. Includes the Intel AX211 (so-a0-gf-a0).
