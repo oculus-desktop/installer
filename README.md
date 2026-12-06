@@ -24,7 +24,7 @@ make run-vm                   # boots the QCOW2
 Use a local image with `make iso IMAGE=localhost/os-image:dev PULL=0`.
 
 ## Partitioning (erase-disk install)
-GPT: 512 MiB ESP (FAT32, `/boot/efi`), 1 GiB `/boot` (ext4), root (Btrfs, optionally LUKS2), and a 12 GiB trailing partition that holds the downloaded image while it is deployed and becomes swap afterwards. See [ADR 0004](https://github.com/oculus-desktop/docs/blob/main/adr/0004-modern-system-primitives.md) and `oculus-installer`'s `daemon/BootcBackend.vala`.
+GPT: 512 MiB ESP (FAT32, `/boot/efi`), 1 GiB `/boot` (ext4), root (Btrfs, optionally LUKS2), and a 24 GiB trailing scratch partition that holds the downloaded image while it is deployed. After a successful install the scratch partition is deleted and root (and its LUKS container) grows into the space. There is no swap partition; swap is zram (`zram-generator-defaults`), as on Fedora Workstation. The installer needs a disk of at least ~42 GiB. See [ADR 0004](https://github.com/oculus-desktop/docs/blob/main/adr/0004-modern-system-primitives.md) and `oculus-installer`'s `daemon/BootcBackend.vala`.
 
 ## CI and release pipeline
 `.github/workflows/build-images.yml` runs when `os-image` publishes (`repository_dispatch` `os-image-release`) or manually. It builds the ISO and QCOW2 from the same image digest, splits files above GitHub's 2 GiB asset limit, writes `SHA256SUMS`, signs every file with keyless cosign, creates a GitHub Release and notifies `website` (`installer-release`). The full chain is described in [docs/release-pipeline.md](https://github.com/oculus-desktop/docs/blob/main/release-pipeline.md).
