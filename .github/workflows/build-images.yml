@@ -71,9 +71,14 @@ jobs:
       - name: Sign assets (keyless)
         working-directory: release
         run: |
-          for f in $(ls | grep -v -e '\.sig$' -e '\.pem$'); do
+          # .sig/.pem for older cosign, .sigstore.json (one bundle) for current cosign, which deprecates the pair
+          bundle=true
+          for f in $(ls | grep -v -e '\.sig$' -e '\.pem$' -e '\.sigstore\.json$'); do
             cosign sign-blob --yes --output-signature "$f.sig" --output-certificate "$f.pem" "$f"
+            cosign sign-blob --yes --new-bundle-format --bundle "$f.sigstore.json" "$f" || {
+              echo "::warning::no signature bundle for $f"; rm -f "$f.sigstore.json"; bundle=false; }
           done
+          echo "BUNDLE=$bundle" >> "$GITHUB_ENV"
 
       - name: Create release
         id: release
@@ -87,7 +92,7 @@ jobs:
             --title "Oculus Desktop $tag" \
             --notes "Built from \`$IMAGE\` (tag \`$IMAGE_TAG\`, digest \`${digest:-unknown}\`).
 
-          Verify: \`sha256sum -c SHA256SUMS\` and \`cosign verify-blob --certificate F.pem --signature F.sig --certificate-identity-regexp 'https://github.com/oculus-desktop/installer/' --certificate-oidc-issuer https://token.actions.githubusercontent.com F\`.
+          Verify: \`sha256sum -c SHA256SUMS\` and \`cosign verify-blob --bundle F.sigstore.json --certificate-identity-regexp 'https://github.com/oculus-desktop/installer/' --certificate-oidc-issuer https://token.actions.githubusercontent.com F\`.
           Files ending in \`.partNN\` are pieces of one file: \`cat F.part* > F\`."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
@@ -98,9 +103,9 @@ jobs:
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag"
           jq -n --arg tag "$tag" --arg base "$base" --arg image "$IMAGE" \
             --arg digest '${{ github.event.client_payload.image_digest }}' \
-            --arg name "$BASENAME" --rawfile sums release/SHA256SUMS '
+            --arg name "$BASENAME" --rawfile sums release/SHA256SUMS --argjson bundle "$BUNDLE" '
             ($sums | split("\n") | map(select(length>0) | split("  ") | {key: .[1], value: .[0]}) | from_entries) as $s
-            | {version: $tag, image: $image, image_digest: $digest, base_url: $base,
+            | {version: $tag, image: $image, image_digest: $digest, base_url: $base, bundle: $bundle,
                files: ($s | to_entries | map({name: .key, url: ($base + "/" + .key), sha256: .value}))}' > payload.json
           cat payload.json
 
