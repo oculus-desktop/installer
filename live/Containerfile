@@ -26,8 +26,15 @@ RUN --mount=type=bind,from=pantheon-repo,source=/repo,target=/localrepo \
         gnome-settings-daemon \
         ntfs-3g \
         tpm2-tss \
+        # GTK 4 gets the system font, icon theme and colours from the settings portal. Nothing pulled it in once
+        # gparted left the image, and the installer then showed the stock Adwaita look.
+        xdg-desktop-portal xdg-desktop-portal-gtk \
         oculus-release oculus-backgrounds oculus-installer oculus-stylesheet oculus-icons attr \
     ; rc=$?; rm -f /etc/yum.repos.d/oculus-pantheon.repo; dnf clean all; exit $rc
+
+# Fail the build if the settings portal is missing (the installer would lose its Oculus look)
+RUN test -x /usr/libexec/xdg-desktop-portal && test -x /usr/libexec/xdg-desktop-portal-gtk \
+    && ls /usr/share/themes/io.elementary.stylesheet.blueberry/gtk-4.0/gtk.css /usr/share/icons/elementary/index.theme >/dev/null
 
 # Kernel, initramfs inputs and modules come from the OS image (single kernel, see os-image/nvidia/pin-kernel.sh)
 COPY --from=os-image /usr/lib/modules /usr/lib/modules
