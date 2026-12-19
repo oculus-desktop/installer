@@ -38,6 +38,8 @@ RUN test -x /usr/libexec/xdg-desktop-portal && test -x /usr/libexec/xdg-desktop-
 
 # Kernel, initramfs inputs and modules come from the OS image (single kernel, see os-image/nvidia/pin-kernel.sh)
 COPY --from=os-image /usr/lib/modules /usr/lib/modules
+# The words the installer makes recovery keys from
+COPY --from=os-image /usr/share/oculus/wordlist /usr/share/oculus/wordlist
 RUN test "$(ls /usr/lib/modules | wc -l)" = 1 && test -e /usr/lib/modules/*/vmlinuz
 
 # The installer labels existing Windows partitions by mounting NTFS read-only (oculus-installer daemon/BootcBackend.vala
