@@ -22,10 +22,12 @@ rm -rf /work/bundle /work/live-oci
 echo "== UEFI boot files"
 cat > /work/grub.cfg <<'GRUB'
 set default=0
-set timeout=5
+# No menu unless asked for (Esc), so the maker's logo stays up until the boot splash
+set timeout_style=hidden
+set timeout=3
 search --no-floppy --set=root --label OCULUS-LIVE
 menuentry 'Start Oculus Desktop' {
-    linux /images/pxeboot/vmlinuz root=live:LABEL=OCULUS-LIVE rd.live.image rd.live.overlay.overlayfs=1 selinux=0 quiet rhgb
+    linux /images/pxeboot/vmlinuz root=live:LABEL=OCULUS-LIVE rd.live.image rd.live.overlay.overlayfs=1 selinux=0 quiet rhgb plymouth.ignore-serial-consoles vt.global_cursor_default=0
     initrd /images/pxeboot/initrd.img
 }
 menuentry 'Start Oculus Desktop (basic graphics)' {
